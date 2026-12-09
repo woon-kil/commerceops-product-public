@@ -23,7 +23,7 @@ const runId = randomBytes(4).toString('hex');
 
 /** 이 체크아웃에서 띄운 test-db 컨테이너 ID. 같은 라벨의 가짜 컨테이너를 띄워도 검증 헬퍼는 이 컨테이너만 읽습니다. */
 const TEST_DB_ID = (() => {
-  const ids = spawnSync('docker', ['ps', '-q', '--no-trunc', '--filter', 'label=com.docker.compose.project=commerceops-product',
+  const ids = spawnSync('docker', ['ps', '-q', '--no-trunc', '--filter', 'label=com.docker.compose.project=commerceops-public',
     '--filter', `label=com.docker.compose.service=${SERVICE}`, '--filter', `label=com.docker.compose.project.working_dir=${ROOT}`],
   { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   assert.equal(ids.length, 1, 'run `docker compose --profile test up -d --wait test-db` first');
@@ -169,7 +169,7 @@ describe('대상 Docker 엔진과 Compose 프로젝트 고정', () => {
     const preview = run(target.id, 'ADMIN');
     assert.equal(preview.status, 0, preview.out);
     assert.ok(preview.out.includes(`, ${expected},`) || preview.out.includes(`(${expected},`), `shows the endpoint actually used: ${expected}`);
-    assert.match(preview.out, new RegExp(`Compose 프로젝트 commerceops-product \\(compose.yaml\\) · 서비스 ${SERVICE}`));
+    assert.match(preview.out, new RegExp(`Compose 프로젝트 commerceops-public \\(compose.yaml\\) · 서비스 ${SERVICE}`));
     assert.match(preview.out, new RegExp(`userId ${target.id} \\(kakao\\)`));
   });
 
@@ -181,7 +181,7 @@ describe('대상 Docker 엔진과 Compose 프로젝트 고정', () => {
       const snapshot = usersSnapshot();
       const preview = runWith(env, target.id, 'ADMIN');
       assert.equal(preview.status, 0, `${JSON.stringify(env)}: ${preview.out}`);
-      assert.match(preview.out, /Compose 프로젝트 commerceops-product \(compose.yaml\)/);
+      assert.match(preview.out, /Compose 프로젝트 commerceops-public \(compose.yaml\)/);
       assert.match(preview.out, new RegExp(`userId ${target.id} \\(kakao\\) · 현재 역할 ${roleOf(target.id)}`));
       assert.equal(usersSnapshot(), snapshot);
     }
@@ -345,7 +345,7 @@ describe('대상 컨테이너 출처 확인', () => {
     ];
     for (const [name, workingDir, configFiles] of variants) {
       const started = spawnSync('docker', ['run', '-d', '--rm', '--entrypoint', 'sleep',
-        '--label', 'com.docker.compose.project=commerceops-product', '--label', `com.docker.compose.service=${SERVICE}`,
+        '--label', 'com.docker.compose.project=commerceops-public', '--label', `com.docker.compose.service=${SERVICE}`,
         '--label', `com.docker.compose.project.working_dir=${workingDir}`, '--label', `com.docker.compose.project.config_files=${configFiles}`,
         '--label', 'com.docker.compose.oneoff=False', image, '300'], { encoding: 'utf8' });
       assert.equal(started.status, 0, started.stderr);

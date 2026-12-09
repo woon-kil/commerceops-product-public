@@ -8,7 +8,7 @@
  * userId는 로그인한 브라우저에서 http://localhost:3001/api/v1/me 가 돌려주는 내부 번호입니다.
  * DB 접속은 `docker exec`로 컨테이너 안의 mysql을 쓰며, 비밀번호는 컨테이너 환경 변수에서만 읽습니다.
  * Docker 엔드포인트는 CLI가 고른 값(DOCKER_HOST > DOCKER_CONTEXT > 활성 컨텍스트)이 표준 로컬 소켓이고 지원 엔진일 때만
- * 그 값으로 고정해 씁니다. 대상 컨테이너는 Compose 라벨(프로젝트 commerceops-product·서비스·작업 디렉터리·설정 파일)이
+ * 그 값으로 고정해 씁니다. 대상 컨테이너는 Compose 라벨(프로젝트 commerceops-public·서비스·작업 디렉터리·설정 파일)이
  * 이 체크아웃과 일치하는 실행 중 컨테이너가 정확히 하나일 때만 그 ID로 미리보기·적용합니다.
  * 원격이거나 확인할 수 없거나 다른 체크아웃의 컨테이너가 있으면 DB에 접근하기 전에 exit 3으로 멈춥니다.
  * 카카오 회원번호(subject)는 조회하지도 출력하지도 않습니다.
@@ -24,7 +24,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ROLES = ['ADMIN', 'CUSTOMER'];
 const SERVICES = ['db', 'test-db'];
 const COMPOSE_FILE = resolve(ROOT, 'compose.yaml');
-const COMPOSE_PROJECT = 'commerceops-product';
+const COMPOSE_PROJECT = 'commerceops-public';
 // 지원하는 표준 로컬 소켓. 엔드포인트 경로와 그 실제 경로가 모두 이 목록에 있어야 합니다.
 // 홈 디렉터리는 HOME 환경 변수가 아니라 OS 계정 정보에서 읽습니다(HOME만 바꿔 임의 경로를 표준 경로로 만들 수 없게).
 const LOCAL_SOCKETS = {

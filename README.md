@@ -24,20 +24,20 @@ Docker Engine 또는 Docker Desktop, Docker Compose v2가 필요합니다.
 
 ```bash
 cp .env.example .env
-docker build -t commerceops-product-local .
+docker build -t commerceops-public-local .
 docker compose up -d --wait --wait-timeout 180
 ```
 
 - 화면은 http://localhost:3000 에서 열립니다. 데일리 머그, 라이트 캔버스백, 품절된 라인 노트가 보입니다.
 - API는 http://localhost:3001/api/v1/products 입니다. 같은 3개 상품이 JSON으로 나오고 비공개 상품은 빠집니다.
-- 응답 검사는 `docker run --rm --network commerceops-product_default -e API_URL=http://api:3001 -e WEB_URL=http://web:3000 commerceops-product-local node scripts/smoke.mjs`로 합니다. 성공하면 `PASS:`로 시작하는 한 줄이 나옵니다.
+- 응답 검사는 `docker run --rm --network commerceops-public_default -e API_URL=http://api:3001 -e WEB_URL=http://web:3000 commerceops-public-local node scripts/smoke.mjs`로 합니다. 성공하면 `PASS:`로 시작하는 한 줄이 나옵니다.
 - 빈 DB 볼륨으로 처음 기동하면 `db/init`의 SQL 001~011이 순서대로 적용됩니다. 데모 상품 4개(공개 3, 비공개 1)도 함께 들어갑니다.
 - 종료는 `docker compose down`입니다. DB 볼륨은 남습니다. DB까지 지우려면 `docker compose down -v`를 씁니다.
 - 포트가 겹치면 `.env`의 `WEB_PORT`·`API_PORT`를 바꿉니다. 이때 위 smoke 명령은 컨테이너 안 주소를 쓰므로 바꿀 필요가 없습니다.
 
 `.env.example`의 DB 비밀번호는 로컬 데모 값입니다. 다른 곳에 띄울 때는 바꿉니다. `.env`는 Git에서 제외됩니다.
 
-> **같은 이름 주의:** `compose.yaml`의 프로젝트 이름은 `commerceops-product`로 고정되어 있습니다. 그래서 네트워크는 `commerceops-product_default`, 이미지는 `commerceops-product-local`입니다. 같은 이름의 다른 체크아웃이 이미 떠 있으면 그 컨테이너를 대체하고, `down -v`는 그 DB 볼륨도 지웁니다. 함께 띄우려면 `docker compose -p <다른 이름>`과 이미지 이름을 바꾼 override 파일을 쓰고, 아래 명령의 네트워크 이름도 `<다른 이름>_default`로 바꿉니다.
+> **이름:** `compose.yaml`의 프로젝트 이름은 `commerceops-public`입니다. 그래서 네트워크는 `commerceops-public_default`, 앱 이미지는 `commerceops-public-local`입니다. 같은 기기에 원본 프로젝트(`commerceops-product`)가 떠 있어도 컨테이너·볼륨·이미지 이름이 겹치지 않습니다. 단, 호스트 포트는 겹치므로 `.env`의 `WEB_PORT`·`API_PORT`를 다른 값(예: 23500·23501)으로 바꿉니다. `docker compose down -v`는 이 프로젝트(`commerceops-public`)의 DB 볼륨만 지웁니다.
 
 ## 외부 서비스 키 없이 확인할 수 있는 범위
 
@@ -56,15 +56,15 @@ docker compose up -d --wait --wait-timeout 180
 
 ```bash
 docker compose --profile test up -d --wait --wait-timeout 180 test-db
-docker run --rm --network commerceops-product_default --env-file .env \
-  -v "$PWD":/work -v commerceops-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
+docker run --rm --network commerceops-public_default --env-file .env \
+  -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm test -w @commerceops/web'
 docker compose --profile test stop test-db && docker compose --profile test rm -f test-db
 ```
 
 공개 후보를 검증할 때 api 155개, web 13개가 모두 통과했습니다. api 테스트는 약 13초 걸렸습니다.
 
-관리자 역할 명령 테스트 `node --test scripts/admin-role.test.mjs`는 Compose 라벨 `commerceops-product`의 `db` 컨테이너를 찾아 SQL을 보냅니다. 같은 이름의 개발 DB가 떠 있는 기기에서는 실행하지 마세요. GitHub Actions(`.github/workflows/catalog.yml`)에서는 위 단계와 함께 실행합니다.
+관리자 역할 명령 테스트는 test-db를 쓰므로, 위 첫 명령으로 test-db를 띄운 뒤 정리하기 전에 호스트의 Node 24로 `node --test scripts/admin-role.test.mjs`를 실행합니다. 이 테스트는 Compose 프로젝트 `commerceops-public`·서비스 `test-db`·작업 디렉터리가 이 체크아웃인 컨테이너만 대상으로 삼고, 앱 DB(`db`)에는 접근하지 않습니다. GitHub Actions(`.github/workflows/catalog.yml`)에서도 같은 순서로 실행합니다.
 
 ## 재현 사례
 
@@ -79,8 +79,8 @@ docker compose --profile test stop test-db && docker compose --profile test rm -
 **재현:**
 
 ```bash
-docker run --rm --network commerceops-product_default --env-file .env \
-  -v "$PWD":/work -v commerceops-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
+docker run --rm --network commerceops-public_default --env-file .env \
+  -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && cd apps/api && npx tsc -p tsconfig.test.json && node --test --test-name-pattern="고객 10명이 동시에 주문" build-test/test/orders.test.js'
 ```
 
@@ -113,8 +113,8 @@ docker run --rm --network commerceops-product_default --env-file .env \
 **재현:** 테스트가 Toss 승인·조회 API를 흉내 내는 모의 서버를 같은 프로세스에 띄우고, 다음 승인 요청 하나의 응답을 버립니다. 실제 Toss는 호출하지 않으며 키는 모두 가짜 값입니다.
 
 ```bash
-docker run --rm --network commerceops-product_default --env-file .env \
-  -v "$PWD":/work -v commerceops-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
+docker run --rm --network commerceops-public_default --env-file .env \
+  -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && cd apps/api && npx tsc -p tsconfig.test.json && node --test --test-name-pattern="승인 응답 유실" build-test/test/payments.test.js'
 ```
 
@@ -165,7 +165,7 @@ docker run --rm --network commerceops-product_default --env-file .env \
 2. REST API 키와 클라이언트 시크릿을 `.env`의 `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`에 넣고 다시 기동합니다.
 3. 브라우저 주소는 `http://localhost:3000`을 씁니다. 쿠키는 호스트 이름으로 구분되므로 `127.0.0.1`로 열면 로그인이 이어지지 않습니다.
 
-관리자 화면(`/admin/products`, `/admin/orders`)은 로그인한 계정에 관리자 역할을 줘야 열립니다. `node scripts/admin-role.mjs <userId> ADMIN`으로 미리보기를 하고, `--apply`를 붙여 적용합니다. `userId`는 로그인한 브라우저에서 http://localhost:3001/api/v1/me 로 확인합니다. 이 명령은 로컬 Docker의 `commerceops-product` 프로젝트 `db` 컨테이너에만 접근합니다.
+관리자 화면(`/admin/products`, `/admin/orders`)은 로그인한 계정에 관리자 역할을 줘야 열립니다. `node scripts/admin-role.mjs <userId> ADMIN`으로 미리보기를 하고, `--apply`를 붙여 적용합니다. `userId`는 로그인한 브라우저에서 http://localhost:3001/api/v1/me 로 확인합니다. 이 명령은 로컬 Docker의 `commerceops-public` 프로젝트 `db` 컨테이너에만 접근합니다.
 
 ## 이전 버전 DB 볼륨을 쓸 때
 

@@ -1,4 +1,4 @@
-name: commerceops-product
+name: commerceops-public
 services:
   db:
     image: mysql:8.4.13
@@ -17,7 +17,7 @@ services:
       retries: 30
       start_period: 10s
   api:
-    image: commerceops-product-local
+    image: commerceops-public-local
     command: ["node", "apps/api/dist/main.js"]
     environment:
       DB_HOST: db
@@ -54,7 +54,7 @@ services:
       timeout: 4s
       retries: 20
   web:
-    image: commerceops-product-local
+    image: commerceops-public-local
     command: ["node", "../../node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0"]
     working_dir: /app/apps/web
     environment:
