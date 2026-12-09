@@ -25,7 +25,7 @@ jobs:
       - name: Type check and auth tests on an isolated database
         run: |
           docker compose --profile test up -d --wait --wait-timeout 120 test-db
-          docker run --rm --network commerceops-public_default --env-file .env -v "$PWD":/work -w /work node:24.22.3-bookworm-slim \
+          docker run --rm --network commerceops-public_default --env-file .env -e SCARF_ANALYTICS=false -v "$PWD":/work -w /work node:24.22.3-bookworm-slim \
             sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm run test:jest -w @commerceops/api && npm test -w @commerceops/web'
       # 위 단계가 설치한 node_modules(linux x64)를 그대로 씁니다. 실제 web·api·db에 붙어 실행합니다.
       - name: Admin stock panel e2e

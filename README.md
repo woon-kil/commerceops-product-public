@@ -56,7 +56,7 @@ docker compose up -d --wait --wait-timeout 180
 
 ```bash
 docker compose --profile test up -d --wait --wait-timeout 180 test-db
-docker run --rm --network commerceops-public_default --env-file .env \
+docker run --rm --network commerceops-public_default --env-file .env -e SCARF_ANALYTICS=false \
   -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm run test:jest -w @commerceops/api && npm test -w @commerceops/web'
 docker compose --profile test stop test-db && docker compose --profile test rm -f test-db
@@ -101,7 +101,7 @@ docker run --rm --network commerceops-public_default --env-file .env -e WEB_URL=
 **재현:**
 
 ```bash
-docker run --rm --network commerceops-public_default --env-file .env \
+docker run --rm --network commerceops-public_default --env-file .env -e SCARF_ANALYTICS=false \
   -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && cd apps/api && npx tsc -p tsconfig.test.json && node --test --test-name-pattern="고객 10명이 동시에 주문" build-test/test/orders.test.js'
 ```
@@ -135,7 +135,7 @@ docker run --rm --network commerceops-public_default --env-file .env \
 **재현:** 테스트가 Toss 승인·조회 API를 흉내 내는 모의 서버를 같은 프로세스에 띄우고, 다음 승인 요청 하나의 응답을 버립니다. 실제 Toss는 호출하지 않으며 키는 모두 가짜 값입니다.
 
 ```bash
-docker run --rm --network commerceops-public_default --env-file .env \
+docker run --rm --network commerceops-public_default --env-file .env -e SCARF_ANALYTICS=false \
   -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
   sh -c 'npm ci --no-audit --no-fund && cd apps/api && npx tsc -p tsconfig.test.json && node --test --test-name-pattern="승인 응답 유실" build-test/test/payments.test.js'
 ```
