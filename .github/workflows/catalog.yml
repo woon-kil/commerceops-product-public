@@ -1,0 +1,37 @@
+name: Catalog CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalog:
+    name: Catalog smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build and start the catalog
+        run: |
+          cp .env.example .env
+          docker build -t commerceops-product-local .
+          docker compose up -d --wait --wait-timeout 120
+      - name: Verify HTTP responses
+        run: docker run --rm --network commerceops-product_default -e API_URL=http://api:3001 -e WEB_URL=http://web:3000 commerceops-product-local node scripts/smoke.mjs
+      - name: Type check and auth tests on an isolated database
+        run: |
+          docker compose --profile test up -d --wait --wait-timeout 120 test-db
+          docker run --rm --network commerceops-product_default --env-file .env -v "$PWD":/work -w /work node:24.22.3-bookworm-slim \
+            sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm test -w @commerceops/web'
+      - name: Admin role command on the isolated database
+        run: node --test scripts/admin-role.test.mjs
+      - name: Collect logs on failure
+        if: failure()
+        run: docker compose --profile test logs --no-color
+      - name: Stop services
+        if: always()
+        run: docker compose --profile test down -v

@@ -1,0 +1,23 @@
+{
+  "name": "@commerceops/web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --test test/payment-return.test.mjs test/ship-result.test.mjs"
+  },
+  "dependencies": {
+    "@tosspayments/tosspayments-sdk": "2.10.0",
+    "next": "16.5.0",
+    "react": "19.2",
+    "react-dom": "19.2"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "@types/react": "19.2",
+    "@types/react-dom": "19.2",
+    "typescript": "5.9.3"
+  }
+}

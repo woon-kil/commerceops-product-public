@@ -1,0 +1,23 @@
+{
+  "name": "@commerceops/api",
+  "private": true,
+  "scripts": {
+    "dev": "tsc && node dist/main.js",
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test --test-concurrency=1 build-test/test/auth.test.js build-test/test/admin.test.js build-test/test/stock.test.js build-test/test/cart.test.js build-test/test/orders.test.js build-test/test/reservation-expiry.test.js build-test/test/customer-orders.test.js build-test/test/expiry-scheduler.test.js build-test/test/payments.test.js build-test/test/shipments.test.js build-test/test/tracking.test.js build-test/test/shipment-sms.test.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.12",
+    "@nestjs/core": "11.2.12",
+    "@nestjs/platform-express": "11.2.12",
+    "mysql2": "3.26.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@types/node": "24",
+    "typescript": "5.9.3"
+  }
+}

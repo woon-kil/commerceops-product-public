@@ -1,0 +1,13 @@
+{
+  "name": "commerceops-product-starter",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "engines": {"node": ">=24 <25"},
+  "scripts": {
+    "dev:api": "npm run dev -w @commerceops/api",
+    "dev:web": "npm run dev -w @commerceops/web",
+    "build": "npm run build --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "smoke": "node scripts/smoke.mjs"
+  }
+}
