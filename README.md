@@ -13,7 +13,7 @@
 | 장바구니 | 담기·수량 변경·삭제, 재고 부족·판매 중지 안내 | 없음 |
 | 주문 | 주문서(배송지 입력, 카카오 우편번호 검색), 재고 예약, 30분 뒤 미결제 예약 자동 해제, 주문 목록·상세 | 우편번호 검색은 키 없이 카카오 스크립트를 불러옴 |
 | 결제 | Toss 테스트 결제 승인, 결과를 모르는 결제의 주기 조회·복구 | Toss **테스트** 키(`test_`만 허용) |
-| 관리자 | 상품 등록·수정·재고 조정 이력, 결제 완료 주문의 운송장 등록 | 없음 |
+| 관리자 | 상품 등록·수정, 재고 조정 패널(사유 입력, 응답 유실 시 같은 요청 재시도)과 이력, 결제 완료 주문의 운송장 등록 | 없음 |
 | 배송·알림 | 운송장 배송 상태 수동 조회(CJ대한통운), 발송 알림 SMS | Delivery Tracker 키, SOLAPI 키 |
 
 외부 서비스 키가 비어 있으면 해당 기능만 꺼집니다. 로그인은 「설정되지 않았습니다」 안내를, 결제 API는 503을, 배송 조회는 503 `TRACKING_UNAVAILABLE`을 돌려줍니다. SMS는 보내지 않고 대기 항목만 남깁니다. 나머지 화면은 그대로 동작합니다.
@@ -58,11 +58,33 @@ docker compose up -d --wait --wait-timeout 180
 docker compose --profile test up -d --wait --wait-timeout 180 test-db
 docker run --rm --network commerceops-public_default --env-file .env \
   -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work node:24.22.3-bookworm-slim \
-  sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm test -w @commerceops/web'
+  sh -c 'npm ci --no-audit --no-fund && npm run typecheck && npm test -w @commerceops/api && npm run test:jest -w @commerceops/api && npm test -w @commerceops/web'
 docker compose --profile test stop test-db && docker compose --profile test rm -f test-db
 ```
 
-공개 후보를 검증할 때 api 155개, web 13개가 모두 통과했습니다. api 테스트는 약 13초 걸렸습니다.
+| 명령 | 내용 |
+| --- | --- |
+| `npm test -w @commerceops/api` | node:test 통합 테스트. 관리자 상품 목록·상세를 TypeORM 조회와 기존 SQL 조회로 같은 데이터에 실행해 결과를 비교하는 테스트(`apps/api/test/admin-orm-parity.test.ts`) 포함 |
+| `npm run test:jest -w @commerceops/api` | Jest. 재고 조정 API의 실제 응답을 OpenAPI 명세(`docs/openapi/stock-adjustments.openapi.json`)의 스키마로 검사하고, 커밋된 명세가 컨트롤러 데코레이터에서 생성한 명세와 같은지 확인 |
+| `npm test -w @commerceops/web` | 화면 로직 단위 테스트(결제 복귀 주소, 운송장 결과, 재고 조정 폼 상태) |
+
+이번 공개 후보를 검증할 때 api 164개, Jest 8개, web 17개가 모두 통과했습니다.
+
+재고 조정 API의 데코레이터를 바꾼 뒤에는 위와 같은 컨테이너에서 `npm run openapi -w @commerceops/api`로 명세 파일을 다시 만듭니다. 이 명령은 DB에 연결하지 않습니다.
+
+### 관리자 재고 화면 e2e(Playwright)
+
+실제 web·api·MySQL에 붙어 브라우저로 재고 조정 패널을 검사합니다. 저장 응답 유실·권한 거절·저장 중 입력 같은 실패는 브라우저의 Server Action 요청을 가로채 만듭니다. 「빠른 실행」의 앱 스택이 떠 있고 위 명령으로 `node_modules`를 설치한 뒤에 실행합니다.
+
+```bash
+docker run --rm --network commerceops-public_default --env-file .env -e WEB_URL=http://web:3000 -e DB_HOST=db \
+  -v "$PWD":/work -v commerceops-public-node-modules:/work/node_modules -w /work/apps/web \
+  mcr.microsoft.com/playwright:v1.65.2-noble npx playwright test
+```
+
+- 이 테스트는 앱 DB(`db`)에 `E2E-`로 시작하는 비공개 상품과 테스트 사용자·세션을 추가합니다. 데모 상품은 바꾸지 않습니다. 지우려면 `docker compose down -v`로 DB 볼륨을 새로 만듭니다.
+- 화면 캡처는 `apps/web/test-results/screens`에 저장됩니다(Git 제외). CI는 이 폴더를 `stock-panel-screens` artifact로 올립니다.
+- 이번 공개 후보를 검증할 때 9개가 모두 통과했습니다.
 
 관리자 역할 명령 테스트는 test-db를 쓰므로, 위 첫 명령으로 test-db를 띄운 뒤 정리하기 전에 호스트의 Node 24로 `node --test scripts/admin-role.test.mjs`를 실행합니다. 이 테스트는 Compose 프로젝트 `commerceops-public`·서비스 `test-db`·작업 디렉터리가 이 체크아웃인 컨테이너만 대상으로 삼고, 앱 DB(`db`)에는 접근하지 않습니다. GitHub Actions(`.github/workflows/catalog.yml`)에서도 같은 순서로 실행합니다.
 
@@ -187,15 +209,18 @@ API 프로세스는 다음 주기 값도 읽습니다. Compose로 실행하면 �
 | `PAYMENT_RECONCILE_INTERVAL_MS` | 60000 | 결과 미확인 결제 조회 주기. `0`이면 끔 |
 | `SHIPMENT_SMS_INTERVAL_MS` | 60000 | 발송 알림 대기 항목 처리 주기. `0`이면 끔 |
 
+api 프로세스는 DB 풀 두 개를 씁니다. 기존 mysql2 풀(연결 5개)과 관리자 상품 목록·상세 조회용 TypeORM 읽기 풀(연결 2개)입니다. 그래서 프로세스당 최대 연결은 7개입니다. 두 풀은 같은 접속 설정(`apps/api/src/database.ts`의 `mysqlConnectionOptions`, TLS 검증 포함)을 쓰고, TypeORM은 스키마 동기화와 마이그레이션을 실행하지 않습니다. 스키마의 원본은 `db/init/*.sql`입니다.
+
 ## 폴더
 
 | 경로 | 내용 |
 | --- | --- |
-| `apps/api` | NestJS API(`src/`)와 통합 테스트(`test/`) |
-| `apps/web` | Next.js 화면(`app/`)과 단위 테스트(`test/`) |
+| `apps/api` | NestJS API(`src/`), 통합 테스트(`test/`), Jest 계약 테스트(`test-jest/`) |
+| `apps/web` | Next.js 화면(`app/`), 단위 테스트(`test/`), Playwright e2e(`e2e/`) |
+| `docs/openapi` | 재고 조정 API의 OpenAPI 명세(데코레이터에서 생성) |
 | `db/init` | 스키마와 데모 상품 SQL(001~011) |
 | `scripts` | smoke 검사, 로컬 관리자 지정 명령 |
-| `.github/workflows/catalog.yml` | 빌드·기동·smoke·typecheck·통합 테스트 CI |
+| `.github/workflows/catalog.yml` | 빌드·기동·smoke·typecheck·통합 테스트·Jest·Playwright CI |
 
 ## 상품 이미지
 
