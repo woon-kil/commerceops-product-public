@@ -1,0 +1,30 @@
+/*
+ * 재고 조정 영역 전용 Tailwind입니다. preflight(전역 초기화)는 넣지 않고, 초기화는 .stock-ui 안으로만 한정합니다.
+ * 유틸리티는 재고 영역과 shadcn 컴포넌트 파일에서만 생성해, 다른 화면의 클래스 이름과 겹치지 않게 합니다.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+@source "./stock-panel.tsx";
+@source "../../../components/ui";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-primary: #173f32;
+  --color-primary-foreground: #ffffff;
+  --color-destructive: #8a1c1c;
+  --color-input: #b9c6b5;
+  --color-ring: #b76c00;
+  --color-background: #ffffff;
+  --color-foreground: #1d2b25;
+  --color-muted-foreground: #5a6b63;
+  --color-accent: #eef3ec;
+  --color-accent-foreground: #173f32;
+  --color-border: #d7dfd4;
+}
+
+@layer base {
+  .stock-ui, .stock-ui *, .stock-ui ::before, .stock-ui ::after { box-sizing: border-box; border: 0 solid; margin: 0; padding: 0; }
+  .stock-ui button, .stock-ui input { font: inherit; color: inherit; background: transparent; }
+  .stock-ui button:not(:disabled) { cursor: pointer; }
+}

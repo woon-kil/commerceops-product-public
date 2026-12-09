@@ -71,7 +71,6 @@ main a { color: #165034; }
 .admin-ship-form .form-error { flex-basis: 100%; margin: 0; }
 .admin-pagination { display: flex; gap: 1rem; margin-top: 1rem; }
 .section-title { margin: 2.2rem 0 .6rem; font-size: 1.25rem; }
-.stock-now { font-size: 1.2rem; }
 .cart-panel { margin-top: 1.5rem; border-top: 1px solid #e6ebe3; padding-top: 1.25rem; }
 .cart-form { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
 .cart-form label { display: grid; gap: .3rem; font-weight: 600; }

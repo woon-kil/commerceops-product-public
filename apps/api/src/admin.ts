@@ -3,8 +3,10 @@ import {
   HttpCode, Injectable, Logger, NotFoundException, Param, Patch, Post, Query, ServiceUnavailableException, UseGuards,
 } from '@nestjs/common';
 import { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { Like } from 'typeorm';
 import { AuthService, HttpRequest, requireAppOrigin, requireJsonBody } from './auth';
 import { Database, errorCode } from './database';
+import { ProductsOrm } from './products-orm';
 
 const SKU_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/;
 const SKU_MAX_LENGTH = 40;
@@ -145,31 +147,43 @@ interface AdminProductRow extends RowDataPacket {
 }
 
 const adminColumns = 'sku, name, description, price_krw AS priceKrw, stock, active';
-const toProduct = ({ sku, name, description, priceKrw, stock, active }: AdminProductRow) => ({
+type ProductFields = Pick<AdminProductRow, 'sku' | 'name' | 'description' | 'priceKrw' | 'stock'> & { active: number | boolean };
+const toProduct = ({ sku, name, description, priceKrw, stock, active }: ProductFields) => ({
   sku, name, description, priceKrw, stock, active: Boolean(active),
 });
+const ormColumns = { sku: true, name: true, description: true, priceKrw: true, stock: true, active: true } as const;
 
 @Injectable()
 export class AdminProductsService {
   private readonly logger = new Logger(AdminProductsService.name);
 
-  constructor(private readonly db: Database) {}
+  constructor(private readonly db: Database, private readonly orm: ProductsOrm) {}
 
-  /** 최근 등록 순으로 한 페이지씩 돌려줍니다. 페이지 범위를 넘으면 빈 목록입니다. */
+  /**
+   * 최근 등록 순으로 한 페이지씩 돌려줍니다. 페이지 범위를 넘으면 빈 목록입니다. 조회는 TypeORM 읽기 풀을 씁니다.
+   * SKU 검색어는 parseListQuery가 영문·숫자·하이픈만 받으므로 LIKE 와일드카드가 끼어들 수 없고, 값은 바인딩됩니다.
+   */
   async list({ page, sku }: ListQuery) {
-    const where = sku === undefined ? '' : `WHERE sku LIKE CONCAT('%', ?, '%')`;
-    const params = sku === undefined ? [] : [sku];
-    const offset = (page - 1) * ADMIN_PAGE_SIZE;
-    const [[rows], [[count]]] = await this.run(() => Promise.all([
-      this.db.pool.execute<AdminProductRow[]>(
-        `SELECT ${adminColumns} FROM products ${where} ORDER BY id DESC LIMIT ${ADMIN_PAGE_SIZE} OFFSET ${offset}`, params,
-      ),
-      this.db.pool.execute<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM products ${where}`, params),
-    ]));
-    return { items: rows.map(toProduct), page, pageSize: ADMIN_PAGE_SIZE, total: Number(count.total) };
+    const where = sku === undefined ? {} : { sku: Like(`%${sku}%`) };
+    const [rows, total] = await this.run(async () => {
+      const products = await this.orm.products();
+      return Promise.all([
+        products.find({ select: ormColumns, where, order: { id: 'DESC' }, take: ADMIN_PAGE_SIZE, skip: (page - 1) * ADMIN_PAGE_SIZE }),
+        products.count({ where }),
+      ]);
+    });
+    return { items: rows.map(toProduct), page, pageSize: ADMIN_PAGE_SIZE, total };
   }
 
+  /** 관리자 상세 GET입니다. TypeORM 읽기 풀을 씁니다. */
   async get(sku: string) {
+    const row = await this.run(async () => (await this.orm.products()).findOne({ select: ormColumns, where: { sku } }));
+    if (!row) throw new NotFoundException('상품을 찾을 수 없습니다.');
+    return toProduct(row);
+  }
+
+  /** 등록·수정 직후의 재조회입니다. 쓰기 경로는 범위 밖이라 기존 mysql2 풀에서 읽습니다(ORM 연결 실패가 저장 응답을 바꾸지 않게). */
+  private async reload(sku: string) {
     const [rows] = await this.run(() => this.db.pool.execute<AdminProductRow[]>(
       `SELECT ${adminColumns} FROM products WHERE sku = ?`, [sku],
     ));
@@ -189,7 +203,7 @@ export class AdminProductsService {
       this.logger.error(`Admin product create failed: ${errorCode(error)}`);
       throw new ServiceUnavailableException('상품 데이터베이스에 연결할 수 없습니다.');
     }
-    return this.get(product.sku);
+    return this.reload(product.sku);
   }
 
   /** SKU와 재고는 바꾸지 않습니다. 같은 값으로 수정해도 성공하도록 존재 여부는 다시 조회해 판정합니다. */
@@ -202,7 +216,7 @@ export class AdminProductsService {
       `UPDATE products SET ${keys.map((key) => `${columns[key]} = ?`).join(', ')} WHERE sku = ?`,
       [...keys.map((key) => changes[key] as string | number | boolean), sku],
     ));
-    return this.get(sku);
+    return this.reload(sku);
   }
 
   private async run<T>(query: () => Promise<T>): Promise<T> {

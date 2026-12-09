@@ -1,0 +1,405 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/admin/products/{sku}/stock-adjustments": {
+      "post": {
+        "description": "상품 행을 잠근 뒤 한 트랜잭션에서 재고를 바꾸고 이력을 남깁니다. 미반영 확정: 4xx 응답과 outcome이 없는 503은 재고와 이력이 바뀌지 않았습니다. 결과 미확인: outcome: unknown인 503은 COMMIT 응답을 받지 못한 경우로, 반영되었을 수 있습니다. 같은 requestId와 같은 내용으로 다시 보내 확인합니다. 서버가 이미 처리된 요청을 찾으면 그 결과를 200(replayed: true)으로 돌려주고, 처리된 요청이 없어 재시도가 새로 성공하면 201입니다. 재시도도 4xx나 503으로 실패할 수 있으며, 그 응답은 위와 같은 기준으로 판단합니다. 같은 requestId는 몇 번 보내도 한 번만 반영됩니다. 브라우저 요청은 Origin이 화면 주소와 같아야 하고, 본문은 application/json이어야 합니다.",
+        "operationId": "createStockAdjustment",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "description": "상품 SKU",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockAdjustmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "같은 요청 식별자·같은 내용의 재전송. 기존 결과를 돌려주고 다시 반영하지 않음(replayed: true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAdjustmentResult"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "새로 반영함(replayed: false)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAdjustmentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "본문이 JSON 객체가 아니거나, 값이 규칙에 맞지 않거나, 알 수 없는 항목이 있음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인하지 않았거나 세션이 만료됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아니거나, Origin이 화면 주소와 다름",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "상품이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "재고 부족, 주문 예약 수량 미만으로 감소, 재고 범위 초과, 또는 같은 요청 식별자에 다른 내용",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "본문이 application/json이 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "outcome 없음(Error): COMMIT 전에 실패해 미반영이 확정됨. 재고와 이력은 바뀌지 않음. outcome: unknown(CommitUnknownError): COMMIT 응답을 받지 못해 반영 여부를 모름. 같은 requestId와 같은 내용으로 다시 보내 확인함. 이미 처리된 요청을 찾으면 200(replayed: true), 처리된 요청이 없어 재시도가 새로 성공하면 201. 재시도도 실패할 수 있으며(4xx 또는 503), 그때는 그 응답의 기준으로 다시 판단함. 같은 requestId는 한 번만 반영됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Error"
+                    },
+                    {
+                      "$ref": "#/components/schemas/CommitUnknownError"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "co_session": []
+          }
+        ],
+        "summary": "재고 조정",
+        "tags": [
+          "관리자 재고 조정"
+        ]
+      },
+      "get": {
+        "description": "현재 재고와 최근 조정 이력을 돌려줍니다.",
+        "operationId": "listStockAdjustments",
+        "parameters": [
+          {
+            "name": "sku",
+            "required": true,
+            "in": "path",
+            "description": "상품 SKU",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "현재 재고와 최근 이력",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockAdjustmentHistory"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인하지 않았거나 세션이 만료됨",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "관리자가 아님",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "상품이 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "이력을 조회하지 못함",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "co_session": []
+          }
+        ],
+        "summary": "재고 조정 이력",
+        "tags": [
+          "관리자 재고 조정"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "CommerceOps API — 관리자 재고 조정",
+    "description": "관리자 세션 쿠키(co_session)로 인증하고, 요청마다 현재 DB 역할이 ADMIN인지 다시 확인합니다.",
+    "version": "1",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "co_session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "co_session"
+      }
+    },
+    "schemas": {
+      "StockAdjustmentRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "requestId",
+          "delta",
+          "reason"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "클라이언트가 만든 요청 식별자(UUID). 서버는 소문자로 바꿔 저장하고, 같은 값의 재전송은 한 번만 반영합니다."
+          },
+          "delta": {
+            "type": "integer",
+            "minimum": -1000000,
+            "maximum": 1000000,
+            "not": {
+              "enum": [
+                0
+              ]
+            },
+            "description": "증감 수량. 0이 아닌 정수이며 절댓값은 1000000 이하입니다."
+          },
+          "reason": {
+            "type": "string",
+            "pattern": "^\\s*(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|[^\\s\\uD800-\\uDBFF])(?:(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|[^\\uD800-\\uDBFF]){0,198}(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[\\uD800-\\uDBFF](?![\\uDC00-\\uDFFF])|[^\\s\\uD800-\\uDBFF]))?\\s*$",
+            "description": "조정 사유. 서버는 앞뒤 공백을 지운 뒤 유니코드 코드 포인트 기준 1~200자인지 검사하고, 지운 값을 저장합니다. 원문 길이에는 제한이 없으므로 minLength·maxLength 대신 같은 규칙의 pattern으로 적습니다. 공백만 있으면 400입니다."
+          }
+        }
+      },
+      "StockAdjustment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "sku",
+          "delta",
+          "stockBefore",
+          "stockAfter",
+          "reason",
+          "adminUserId",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "integer"
+          },
+          "stockBefore": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stockAfter": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string"
+          },
+          "adminUserId": {
+            "type": "integer",
+            "description": "조정한 관리자. 요청 본문이 아니라 로그인 세션에서 정합니다."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC, 밀리초 3자리"
+          }
+        }
+      },
+      "StockAdjustmentResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "adjustment",
+          "replayed"
+        ],
+        "properties": {
+          "adjustment": {
+            "$ref": "#/components/schemas/StockAdjustment"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "같은 요청의 재전송이면 true"
+          }
+        }
+      },
+      "StockAdjustmentHistory": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sku",
+          "stock",
+          "items"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "현재 보유 재고"
+          },
+          "items": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/StockAdjustment"
+            },
+            "description": "최근 조정 순 최대 20건"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statusCode",
+          "message",
+          "error"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      },
+      "CommitUnknownError": {
+        "type": "object",
+        "required": [
+          "statusCode",
+          "error",
+          "outcome",
+          "message"
+        ],
+        "properties": {
+          "statusCode": {
+            "type": "integer",
+            "enum": [
+              503
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "unknown"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

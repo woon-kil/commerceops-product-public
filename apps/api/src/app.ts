@@ -6,6 +6,7 @@ import { AuthController, AuthService, noStore } from './auth';
 import { CartController, CartService, CustomerGuard } from './cart';
 import { CatalogController, CatalogService } from './catalog';
 import { Database } from './database';
+import { ProductsOrm } from './products-orm';
 import { OrderService, OrdersController } from './orders';
 import { PaymentReconcileScheduler, PaymentService, PaymentsController } from './payments';
 import { ReservationExpiryScheduler, ReservationExpiryService } from './reservation-expiry';
@@ -20,7 +21,7 @@ import { SolapiClient } from './solapi';
 @Module({
   controllers: [CatalogController, AuthController, AdminProductsController, StockAdjustmentsController, CartController, OrdersController, PaymentsController, AdminOrdersController],
   providers: [
-    Database, CatalogService, AuthService, AdminProductsService, StockAdjustmentsService, AdminGuard, CartService, CustomerGuard,
+    Database, ProductsOrm, CatalogService, AuthService, AdminProductsService, StockAdjustmentsService, AdminGuard, CartService, CustomerGuard,
     OrderService, ReservationExpiryService, ReservationExpiryScheduler, ShippingFeeConfig, TossClient, PaymentService, PaymentReconcileScheduler, ShipmentService,
     DeliveryTrackerClient, SolapiClient, ShipmentNotificationService, ShipmentNotificationScheduler,
   ],
