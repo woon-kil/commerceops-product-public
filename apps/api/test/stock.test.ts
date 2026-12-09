@@ -143,7 +143,7 @@ describe('재고 조정 반영과 이력', () => {
     // 입고도 같은 방식으로 쌓이고, 이력은 최근 순입니다.
     const restock = await adjust(sku, { requestId: randomUUID(), delta: 10, reason: '  입고  ' });
     assert.equal(restock.status, 201);
-    assert.equal(restock.json.adjustment.stockAfter, 14); // 필수 검사 차단 검증용 임시 실패
+    assert.equal(restock.json.adjustment.stockAfter, 13);
     assert.equal(restock.json.adjustment.reason, '입고');
     const latest = await call('GET', `/admin/products/${sku}/stock-adjustments`, { cookie: admin.cookie });
     assert.deepEqual(latest.json.items.map((item: { delta: number }) => item.delta), [10, -2]);
