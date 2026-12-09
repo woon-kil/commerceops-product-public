@@ -1,6 +1,6 @@
 # CommerceOps
 
-소형 온라인 상점의 구매와 운영을 한 흐름으로 잇는 풀스택 예제입니다. MySQL 8.4, NestJS REST API, Next.js App Router를 Docker Compose로 실행합니다.
+소형 온라인 상점의 구매와 운영을 한 흐름으로 잇는 풀스택 개인 프로젝트입니다. 운영 중인 상점은 아닙니다. MySQL 8.4, NestJS REST API, Next.js App Router를 Docker Compose로 실행합니다.
 
 결제·재고처럼 실패하면 돈이나 재고가 틀어지는 경로를 테스트로 먼저 고정했습니다. 대표 사례 두 가지는 [재현 사례](#재현-사례)에 명령, 관측 결과, 테스트 파일을 함께 적었습니다.
 
